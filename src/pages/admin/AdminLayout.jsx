@@ -1,10 +1,11 @@
+import { Suspense } from 'react'
+import AdminLoading from '../../components/AdminLoading'
 import { NavLink, Outlet, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Package, Tags, ClipboardList,
   Users, BarChart3, Store,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import './admin.css'
 
 // Cada ítem declara qué roles lo ven
 const MENU = [
@@ -45,9 +46,13 @@ export default function AdminLayout() {
       </aside>
 
       <section className="admin-content">
-        <p className="admin-greeting">Hola, {user.name.split(' ')[0]}</p>
-        {/* Aquí se pintan las páginas hijas */}
-        <Outlet />
+        <p className="admin-greeting">
+          Hola, {user.name.split(' ')[0]}
+        </p>
+
+        <Suspense fallback={<AdminLoading />}>
+          <Outlet />
+        </Suspense>     
       </section>
     </div>
   )

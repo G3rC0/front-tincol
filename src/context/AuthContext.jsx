@@ -58,6 +58,9 @@ export function AuthProvider({ children }) {
       const users = getUsers()
       const found = users.find((u) => u.email === email && u.password === password)
       if (!found) return { success: false, error: 'Email o contraseña incorrectos' }
+      if (found.activo === false) {
+        return { success: false, error: 'Tu cuenta está bloqueada. Contacta al administrador.' }
+      }
 
       // No guardamos la contraseña en el estado activo
       const { password: _pw, ...safeUser } = found

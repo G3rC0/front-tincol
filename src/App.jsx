@@ -1,73 +1,133 @@
+
 /**
- * App.jsx — Tienda Colmena
+ * App.jsx — Tienda Tincol
  *
- * Árbol de providers (de afuera hacia adentro):
- *   BrowserRouter → AuthProvider → CartProvider → Layout + Rutas
- *
- * AuthProvider va por fuera de CartProvider porque el carrito
- * podría necesitar saber en el futuro si el usuario está autenticado.
+ * BrowserRouter → AuthProvider → CartProvider → Layout + Rutas
  */
 
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Routes, Route, useLocation, } from 'react-router-dom'
+
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 
-import Navbar  from './components/Navbar'
-import Footer  from './components/Footer'
+import Navbar from './components/Navbar'
+import Footer from './components/Footer'
 import ProtectedRoute from './components/ProtectedRoute'
+import AdminLoading from './components/AdminLoading'
 
-import HomePage          from './pages/HomePage'
-import CatalogPage       from './pages/CatalogPage'
+// Estilos disponibles durante la carga del panel
+import './pages/admin/admin.css'
+
+// ── Páginas públicas: carga estática ──
+
+import HomePage from './pages/HomePage'
+import CatalogPage from './pages/CatalogPage'
 import ProductDetailPage from './pages/ProductDetailPage'
-import CartPage          from './pages/CartPage'
-import AuthPage          from './pages/AuthPage'
-import NotFoundPage      from './pages/NotFoundPage'
+import CartPage from './pages/CartPage'
+import AuthPage from './pages/AuthPage'
+import NotFoundPage from './pages/NotFoundPage'
 
-import AdminLayout          from './pages/admin/AdminLayout'
-import AdminDashboardPage   from './pages/admin/AdminDashboardPage'
-import AdminProductsPage    from './pages/admin/AdminProductsPage'
-import AdminProductFormPage from './pages/admin/AdminProductFormPage'
-import AdminCategoriesPage  from './pages/admin/AdminCategoriesPage'
+// ── Páginas administrativas: carga diferida ──
+
+const AdminLayout = lazy(
+  () => import('./pages/admin/AdminLayout')
+)
+
+const AdminDashboardPage = lazy(
+  () => import('./pages/admin/AdminDashboardPage')
+)
+
+const AdminProductsPage = lazy(
+  () => import('./pages/admin/AdminProductsPage')
+)
+
+const AdminProductFormPage = lazy(
+  () => import('./pages/admin/AdminProductFormPage')
+)
+
+const AdminCategoriesPage = lazy(
+  () => import('./pages/admin/AdminCategoriesPage')
+)
+
+const AdminOrdersPage = lazy(
+  () => import('./pages/admin/AdminOrdersPage')
+)
+
+const AdminOrderDetailPage = lazy(
+  () => import('./pages/admin/AdminOrderDetailPage')
+)
+
+const AdminUsersPage = lazy(
+  () => import('./pages/admin/AdminUsersPage')
+)
+
+const AdminReportsPage = lazy(
+  () => import('./pages/admin/AdminReportsPage')
+)
+
+/**
+ * Muestra el Footer únicamente fuera
+ * de las rutas administrativas.
+ */
+function ConditionalFooter() {
+  const { pathname } = useLocation()
+  const isAdminRoute =
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/')
+  if (isAdminRoute) {
+    return null
+  }
+  return <Footer />
+}
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
-          {/* Navbar es sticky — siempre visible en todas las rutas */}
           <Navbar />
-
-          {/* Contenido principal de cada ruta */}
           <main>
             <Routes>
-              <Route path="/"             element={<HomePage />} />
-              <Route path="/catalogo"     element={<CatalogPage />} />
+
+              {/* ── Rutas públicas ── */}
+              <Route path="/" element={<HomePage />} />
+              <Route path="/catalogo" element={<CatalogPage />} />
               <Route path="/producto/:id" element={<ProductDetailPage />} />
-              <Route path="/carrito"      element={<CartPage />} />
-              <Route path="/auth"         element={<AuthPage />} />
+              <Route path="/carrito" element={<CartPage />} />
+              <Route path="/auth" element={<AuthPage />} />
 
-              {/* ── Panel de administración (admin y vendedor) ── */}
-              <Route element={<ProtectedRoute allow={['admin', 'vendedor']} />}>
-                <Route path="/admin" element={<AdminLayout />}>
+              {/* ── Panel administrativo ── */}
+              <Route element={ <ProtectedRoute allow={['admin', 'vendedor']} /> } >
+                <Route path="/admin" element={
+                    <Suspense fallback={<AdminLoading />}>
+                      <AdminLayout />
+                    </Suspense>
+                  }
+                >
                   <Route index element={<AdminDashboardPage />} />
+                  
+                  {/* Admin y vendedor */}
+                  <Route path="pedidos" element={<AdminOrdersPage />} />
+                  <Route path="pedidos/:id" element={<AdminOrderDetailPage />} />
 
-                  {/* Solo admin: todo lo que va aquí dentro queda protegido */}
-                  <Route element={<ProtectedRoute allow={['admin']} />}>
-                    <Route path="productos"            element={<AdminProductsPage />} />
-                    <Route path="productos/nuevo"      element={<AdminProductFormPage />} />
-                    <Route path="productos/:id/editar" element={<AdminProductFormPage />} />
-                    <Route path="categorias"           element={<AdminCategoriesPage />} />
+                  {/* Rutas exclusivas del administrador */}
+                  <Route element={ <ProtectedRoute allow={['admin']} /> } >
+                    <Route path="productos" element={<AdminProductsPage />} />
+                    <Route path="productos/nuevo" element={<AdminProductFormPage />}/>
+                    <Route path="productos/:id/editar" element={<AdminProductFormPage />}/>
+                    <Route path="categorias" element={<AdminCategoriesPage />}/>
+                    <Route path="usuarios" element={<AdminUsersPage />} />
+                    <Route path="reportes" element={<AdminReportsPage />}/>
                   </Route>
-
-                  {/* Los demás módulos se agregan aquí en los siguientes pasos */}
                 </Route>
               </Route>
 
-              <Route path="*" element={<NotFoundPage />} />
+              {/* ── Página no encontrada ── */}
+              <Route path="*" element={<NotFoundPage />}/>
             </Routes>
           </main>
-
-          <Footer />
+          <ConditionalFooter />
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>
