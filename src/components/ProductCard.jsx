@@ -8,6 +8,7 @@ import Toast from './ui/Toast'
 import { formatPrice } from '../utils/formatPrice'
 import { useToast } from '../hooks/useToast'
 import { useRequireAuth } from '../hooks/useRequireAuth'
+import { hasAvailableStock } from '../utils/stock'
 
 export default function ProductCard({ product, onAddedToCart }) {
   const { requireAuth, showAuthModal, closeAuthModal } = useRequireAuth()
@@ -15,7 +16,13 @@ export default function ProductCard({ product, onAddedToCart }) {
   const toast = useToast()
   const [showDescription, setShowDescription] = useState(false)
 
-  const handleAddToCart = () => requireAuth(() => setShowSizePicker(true))
+  const available = hasAvailableStock(product)
+
+  const handleAddToCart = () => {
+    if (!available) return
+
+    requireAuth(() => setShowSizePicker(true))
+  }
 
   const handleAdded = () => {
     if (onAddedToCart) {
@@ -48,9 +55,19 @@ export default function ProductCard({ product, onAddedToCart }) {
           )}
 
           <div className="product-card-actions">
-            <button className="btn btn-primary" onClick={handleAddToCart} title="Añadir al carrito">
+            <button
+              className="btn btn-primary"
+              onClick={handleAddToCart}
+              disabled={!available}
+              title={
+                available
+                  ? 'Añadir al carrito'
+                  : 'Producto agotado'
+              }
+            >
               <ShoppingCart size={15} />
-              Añadir
+
+              {available ? 'Añadir' : 'Agotado'}
             </button>
             <Link to={`/producto/${product.id}`} className="btn btn-white" title="Ver detalle del producto">
               <Eye size={15} />

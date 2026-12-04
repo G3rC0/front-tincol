@@ -5,6 +5,7 @@ import { useProducts } from '../hooks/useProducts'
 import ProductCard from '../components/ProductCard'
 import FilterSidebar from '../components/FilterSidebar'
 import { useToast } from '../hooks/useToast'
+import { getCategories } from '../services/categoryService'
 
 export default function CatalogPage() {
   const [searchParams] = useSearchParams()
@@ -17,13 +18,50 @@ export default function CatalogPage() {
     category:   searchParams.get('cat') || 'Todos',
     sizes:      [],
     priceRange: null,
-  })
-
+  })  
+  const [categories, setCategories] = useState(['Todos'])
+  const [categoryError, setCategoryError] = useState('')
   // Si la URL cambia (p.ej. desde HomeChips), actualizamos el filtro de categoría
   useEffect(() => {
     const cat = searchParams.get('cat') || 'Todos'
     setFilters((f) => ({ ...f, category: cat }))
   }, [searchParams])
+
+
+  useEffect(() => {
+    let mounted = true
+
+    async function loadCategories() {
+      try {
+        const data = await getCategories()
+
+        const activeCategories = data
+          .filter((category) => category.activo)
+          .map((category) => category.nombre)
+
+        if (mounted) {
+          setCategories([
+            ...new Set(['Todos', ...activeCategories])
+          ])
+          setCategoryError('')
+        }
+
+      } catch (error) {
+        if (mounted) {
+          setCategoryError(
+            'No se pudieron cargar las categorías'
+          )
+        }
+        console.error(error)
+      }
+    }
+
+    loadCategories()
+
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   // Filtrado reactivo — se recalcula solo cuando cambian productos o filtros
   const filtered = useMemo(() => {
@@ -78,6 +116,8 @@ export default function CatalogPage() {
         <div className="catalog-layout">
           {/* Sidebar con filtros */}
           <FilterSidebar
+            categories={categories}
+            categoryError={categoryError}
             filters={filters}
             onFilterChange={setFilters}
             isOpen={sidebarOpen}

@@ -10,6 +10,11 @@ import Toast from '../components/ui/Toast'
 import { formatPrice } from '../utils/formatPrice'
 import { useToast } from '../hooks/useToast'
 import { useRequireAuth } from '../hooks/useRequireAuth'
+import {
+  getProductVariants,
+  isSizeAvailable,
+  hasAvailableStock,
+} from '../utils/stock'
 
 export default function ProductDetailPage() {
   const { id } = useParams()
@@ -56,23 +61,38 @@ export default function ProductDetailPage() {
     )
   }
 
+  const variants = getProductVariants(product)
+
+  const available = hasAvailableStock(product)
+
+  const selectedAvailable = isSizeAvailable(product, selectedSize)
+
   const handleAddToCart = () => requireAuth(() => {
-    // Verificar talla seleccionada
-    if (!selectedSize) {
+    if (!selectedAvailable) {
       sizeError.show()
       return
     }
+
     addItem(product, selectedSize)
     toast.show()
   })
 
+  
   const AddToCartButton = ({ fullWidth = false }) => (
     <button
-      className={`btn btn-primary btn-lg ${fullWidth ? 'btn-full' : ''}`}
+      className={`btn btn-primary btn-lg ${
+        fullWidth ? 'btn-full' : ''
+      }`}
       onClick={handleAddToCart}
+      disabled={!available}
     >
       <ShoppingCart size={20} />
-      {selectedSize ? `Añadir talla ${selectedSize}` : 'Añadir al carrito'}
+
+      {!available
+        ? 'Producto agotado'
+        : selectedAvailable
+          ? `Añadir talla ${selectedSize}`
+          : 'Añadir al carrito'}
     </button>
   )
 
@@ -125,19 +145,52 @@ export default function ProductDetailPage() {
                   )}
                 </p>
                 <div className="size-chips">
-                  {product.sizes.map((size) => (
-                    <button
-                      key={size}
-                      className={`size-chip ${selectedSize === size ? 'selected' : ''}`}
-                      onClick={() => setSelectedSize(size)}
+                  {variants.map(({ talla, stock }) => (
+                    <div
+                      key={talla}
+                      className="size-stock-option"
                     >
-                      {size}
-                    </button>
+                      <button
+                        type="button"
+                        className={`size-chip ${
+                          selectedSize === talla && stock > 0
+                            ? 'selected'
+                            : ''
+                        }`}
+                        disabled={stock === 0 || !available}
+                        aria-pressed={
+                          selectedSize === talla && stock > 0
+                        }
+                        onClick={() => setSelectedSize(talla)}
+                      >
+                        {talla}
+                      </button>
+                      <span
+                        className={`size-stock-label ${
+                          stock === 0
+                            ? 'size-stock-label--empty'
+                            : ''
+                        }`}
+                      >
+                        {stock === 0
+                          ? 'Agotado'
+                          : `${stock} disponibles`}
+                      </span>
+                    </div>
                   ))}
                 </div>
+
+                {!available && (
+                  <p className="size-error">
+                    <AlertTriangle size={14} />
+                    Este producto está agotado.
+                  </p>
+                )}
+
                 {sizeError.message && (
                   <p className="size-error">
-                    <AlertTriangle size={14} /> Selecciona una talla antes de añadir al carrito
+                    <AlertTriangle size={14} />
+                    Selecciona una talla disponible antes de añadir al carrito.
                   </p>
                 )}
               </div>

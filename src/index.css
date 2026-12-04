@@ -1215,3 +1215,144 @@ input, textarea, select { font-family: var(--font-body); }
   box-shadow: var(--shadow-md);
 }
 
+
+/* =====================================
+   DISPONIBILIDAD DE TALLAS Y STOCK
+   ===================================== */
+
+.size-stock-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.size-stock-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-align: center;
+  color: #555;
+}
+
+.size-stock-label--empty {
+  color: #b91c1c;
+}
+
+.size-chip:disabled,
+.size-chip:disabled:hover {
+  background: #e5e5e5;
+  color: #888;
+  border-color: #aaa;
+  cursor: not-allowed;
+  text-decoration: line-through;
+  box-shadow: none;
+  transform: none;
+}
+
+.product-card-actions .btn:disabled,
+.desktop-add-btn .btn:disabled,
+.sticky-cart-bar .btn:disabled {
+  background: #e5e5e5;
+  color: #888;
+  border-color: #aaa;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+
+/* =====================================
+   VALIDACIONES DE STOCK EN EL CARRITO
+   ===================================== */
+
+.cart-stock-error {
+  display: block;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 2px solid #b91c1c;
+  background: #fff1f1;
+  color: #991b1b;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.qty-btn:disabled,
+.cart-remove-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+
+/* =====================================
+   SINCRONIZACIÓN DEL CARRITO
+   ===================================== */
+
+.cart-sync-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 2px solid #111;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cart-sync-icon {
+  flex-shrink: 0;
+  animation: cart-sync-spin 0.8s linear infinite;
+}
+
+.cart-sync-notice {
+  margin-bottom: 24px;
+  padding: 18px;
+  background: #fff4c2;
+  border: 2px solid #111;
+  box-shadow: 4px 4px 0 #111;
+  color: #111;
+}
+
+.cart-sync-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.cart-sync-list {
+  padding-left: 20px;
+  margin: 0 0 14px;
+}
+
+.cart-sync-list li {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  margin-bottom: 6px;
+}
+
+.cart-checkout-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+@keyframes cart-sync-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-sync-icon {
+    animation: none;
+  }
+}

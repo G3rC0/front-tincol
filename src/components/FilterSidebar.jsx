@@ -1,4 +1,4 @@
-import { CATEGORIES, SIZES, PRICE_RANGES } from '../constants/catalog'
+import { SIZES, PRICE_RANGES } from '../constants/catalog'
 import { SlidersHorizontal, X, ChevronUp, ChevronDown } from 'lucide-react'
 
 /**
@@ -12,7 +12,16 @@ import { SlidersHorizontal, X, ChevronUp, ChevronDown } from 'lucide-react'
  * @param {function} onToggle         - abre/cierra el sidebar en móvil
  * @param {number}   resultCount      - cantidad de productos visibles (para mostrar "X resultados")
  */
-export default function FilterSidebar({ filters, onFilterChange, isOpen, onToggle, resultCount }) {
+
+export default function FilterSidebar({
+  categories = ['Todos'],
+  categoryError = '',
+  filters,
+  onFilterChange,
+  isOpen,
+  onToggle,
+  resultCount
+}) {
 
   const toggleSize = (size) => {
     const current = filters.sizes
@@ -68,16 +77,29 @@ export default function FilterSidebar({ filters, onFilterChange, isOpen, onToggl
           </div>
         </div>
 
+        
         {/* ── Categoría ── */}
         <div className="filter-section">
-          <p className="filter-section-title">Categoría</p>
-          {CATEGORIES.map((cat) => (
+          <p className="filter-section-title">
+            Categoría
+          </p>
+          {categoryError && (
+            <p className="text-muted" role="alert">
+              {categoryError}
+            </p>
+          )}
+          {categories.map((cat) => (
             <label key={cat} className="filter-option">
               <input
                 type="radio"
                 name="category"
                 checked={filters.category === cat}
-                onChange={() => onFilterChange({ ...filters, category: cat })}
+                onChange={() =>
+                  onFilterChange({
+                    ...filters,
+                    category: cat
+                  })
+                }
               />
               <span>{cat}</span>
             </label>
