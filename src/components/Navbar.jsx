@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { ShoppingCart, Menu, X, LogOut, User, UserPlus, Home, Shirt } from 'lucide-react'
+import { ShoppingCart, Menu, X, LogOut, User, UserPlus, Home, Shirt, LayoutDashboard } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { itemCount } = useCart()
-  const { user, logout, isAuthenticated } = useAuth()
+  const { user, logout, isAuthenticated, isStaff } = useAuth()
   const navigate = useNavigate()
 
   const close = () => setMenuOpen(false)
@@ -43,6 +43,16 @@ export default function Navbar() {
             >
               Catálogo
             </NavLink>
+
+            {/* Panel admin: solo admin y vendedor */}
+            {isStaff && (
+              <NavLink
+                to="/admin"
+                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+              >
+                Panel
+              </NavLink>
+            )}
 
             {/* Carrito */}
             <Link to="/carrito" className="nav-cart-btn" title="Mi carrito">
@@ -108,7 +118,14 @@ export default function Navbar() {
             <ShoppingCart size={20} /> Carrito {itemCount > 0 && `(${itemCount})`}
           </Link>
 
-          <hr className="divider divider-tight" />    
+          {/* Panel admin: solo admin y vendedor */}
+          {isStaff && (
+            <Link to="/admin" className="mobile-link" onClick={close}>
+              <LayoutDashboard size={20} /> Panel
+            </Link>
+          )}
+
+          <hr className="divider divider-tight" />
           {isAuthenticated ? (
             <>
               <div className="mobile-link mobile-link-user">

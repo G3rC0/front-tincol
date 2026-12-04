@@ -14,6 +14,20 @@ import { createContext, useContext, useState } from 'react'
 // ⚠️ SOLO PARA DESARROLLO: las contraseñas se guardan en texto plano en localStorage.
 // Antes de producción esto debe moverse al backend (hash con bcrypt/argon2 + JWT).
 // Ver sección "Seguridad" del README.
+
+const SEED_USERS = [
+  { id: 1, name: 'Admin Colmena',    email: 'admin@colmena.com',    password: 'admin123',    role: 'admin' },
+  { id: 2, name: 'Vendedor Colmena', email: 'vendedor@colmena.com', password: 'vendedor123', role: 'vendedor' },
+]
+const getUsers = () => {
+  const users = JSON.parse(localStorage.getItem('colmena_users') || '[]')
+  const missing = SEED_USERS.filter((s) => !users.some((u) => u.email === s.email))
+  if (missing.length === 0) return users
+  const merged = [...missing, ...users]
+  localStorage.setItem('colmena_users', JSON.stringify(merged))
+  return merged
+}
+
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
@@ -41,7 +55,7 @@ export function AuthProvider({ children }) {
    */
   const login = (email, password) => {
     try {
-      const users = JSON.parse(localStorage.getItem('colmena_users') || '[]')
+      const users = getUsers()
       const found = users.find((u) => u.email === email && u.password === password)
       if (!found) return { success: false, error: 'Email o contraseña incorrectos' }
 
@@ -61,12 +75,12 @@ export function AuthProvider({ children }) {
    */
   const register = (name, email, password) => {
     try {
-      const users = JSON.parse(localStorage.getItem('colmena_users') || '[]')
+      const users = getUsers()
       if (users.find((u) => u.email === email)) {
         return { success: false, error: 'Ya existe una cuenta con ese email' }
       }
 
-      const newUser = { id: Date.now(), name, email, password }
+      const newUser = { id: Date.now(), name, email, password, role: 'cliente' }
       localStorage.setItem('colmena_users', JSON.stringify([...users, newUser]))
 
       const { password: _pw, ...safeUser } = newUser
@@ -84,8 +98,19 @@ export function AuthProvider({ children }) {
     // TODO API: también borrar el token JWT: localStorage.removeItem('colmena_token')
   }
 
+// Usuarios viejos guardados sin rol se tratan como clientes
+const role = user?.role || 'cliente'
+
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider
+      value={{
+        user, login, register, logout,
+        isAuthenticated: !!user,
+        role,
+        isAdmin: role === 'admin',
+        isStaff: role === 'admin' || role === 'vendedor',
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )
