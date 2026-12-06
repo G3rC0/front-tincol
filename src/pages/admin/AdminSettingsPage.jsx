@@ -1,3 +1,4 @@
+import ImagenQr from '../../components/ImagenQr'
 import { useEffect, useState } from 'react'
 import { api, archivoUrl } from '../../utils/api'
 import { exportToExcel, exportToPdf } from '../../utils/exportReport'
@@ -387,9 +388,9 @@ export default function AdminSettingsPage() {
                 <p>{m.activo ? 'Activo' : 'Inactivo'}</p>
 
                 {m.imagen_qr && (
-                  <img
+                  <ImagenQr
                     alt="Código QR"
-                    src={archivoUrl(m.imagen_qr)}
+                    url={m.imagen_qr}
                     style={{
                       width: 120,
                       display: 'block',

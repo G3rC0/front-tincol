@@ -1,3 +1,4 @@
+import { authFetch } from '../utils/api'
 import { api, BASE_URL } from '../utils/api'
 
 const BASE = '/catalogo/admin'
@@ -72,7 +73,7 @@ async function guardarImagen(imagen) {
     throw new Error('La imagen nueva debe seleccionarse desde un archivo')
   }
 
-  const blob = await fetch(imagen).then(r => r.blob())
+  const blob = await authFetch(imagen).then(r => r.blob())
 
   const bitmap = await createImageBitmap(blob)
   const canvas = document.createElement('canvas')
@@ -91,7 +92,7 @@ async function guardarImagen(imagen) {
   const datos = new FormData()
   datos.append('archivo', png, 'producto.png')
 
-  const respuesta = await fetch(
+  const respuesta = await authFetch(
     BASE_URL.replace(/\/$/, '') + '/archivos/productos',
     {
       method: 'POST',

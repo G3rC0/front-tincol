@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { api } from '../utils/api'
+import { api, guardarTokens, eliminarTokens } from '../utils/api'
 
 const AuthContext = createContext(null)
 
@@ -16,8 +16,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
 
   function limpiarSesion() {
-    localStorage.removeItem('colmena_token')
-    localStorage.removeItem('colmena_user')
+    eliminarTokens()
     setUser(null)
   }
 
@@ -40,7 +39,19 @@ export function AuthProvider({ children }) {
       }
     }
 
+    window.addEventListener(
+      'colmena:sesion-expirada',
+      limpiarSesion
+    )
+
     restaurarSesion()
+
+    return () => {
+      window.removeEventListener(
+        'colmena:sesion-expirada',
+        limpiarSesion
+      )
+    }
   }, [])
 
   const login = async (email, password) => {
@@ -50,10 +61,7 @@ export function AuthProvider({ children }) {
         password,
       })
 
-      localStorage.setItem(
-        'colmena_token',
-        respuesta.access_token
-      )
+      guardarTokens(respuesta)
 
       const usuario = await api.get('/auth/me')
 

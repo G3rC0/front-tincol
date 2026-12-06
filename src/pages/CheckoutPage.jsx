@@ -1,3 +1,5 @@
+import ImagenQr from '../components/ImagenQr'
+import { authFetch } from '../utils/api'
 import './checkout.css'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -30,7 +32,7 @@ function ImagenPrivada({ url }) {
 
     async function cargar() {
       try {
-        const response = await fetch(`${BASE_URL}${url}`, {
+        const response = await authFetch(`${BASE_URL}${url}`, {
           headers: {
             Authorization:
               `Bearer ${localStorage.getItem('colmena_token')}`,
@@ -623,7 +625,7 @@ export default function CheckoutPage() {
                 <p>{metodo.instrucciones}</p>
 
                 {metodo.tipo === 'QR' && metodo.imagen_qr && (
-                  <ImagenPrivada url={metodo.imagen_qr} />
+                  <ImagenQr url={metodo.imagen_qr} />
                 )}
               </div>
             )}
@@ -659,7 +661,7 @@ export default function CheckoutPage() {
                 <p>{metodo.numero_cuenta}</p>
 
                 {metodo.tipo === 'QR' && metodo.imagen_qr && (
-                  <ImagenPrivada url={metodo.imagen_qr} />
+                  <ImagenQr url={metodo.imagen_qr} />
                 )}
               </div>
             )}

@@ -1,3 +1,4 @@
+import { authFetch } from '../../utils/api'
 import { useEffect, useState } from 'react'
 import { api, BASE_URL } from '../../utils/api'
 
@@ -77,7 +78,7 @@ export default function AdminPaymentsPage() {
       if (detalle.comprobante_url) {
         const token = localStorage.getItem('colmena_token')
 
-        const respuesta = await fetch(
+        const respuesta = await authFetch(
           BASE_URL.replace(/\/$/, '') + detalle.comprobante_url,
           {
             headers: {
