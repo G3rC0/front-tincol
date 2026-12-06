@@ -31,7 +31,7 @@ export default function AdminOrdersPage() {
     const q = search.trim().toLowerCase().replace('#', '')
     return list.filter((o) => {
       if (estado !== 'Todos' && o.estado !== estado) return false
-      if (q && !String(o.id).includes(q) && !o.cliente.nombre.toLowerCase().includes(q)) return false
+      if (q && !String(o.codigo || o.id).toLowerCase().includes(q) && !String(o.id).includes(q) && !o.cliente.nombre.toLowerCase().includes(q)) return false
       return true
     })
   }, [list, search, estado])
@@ -95,7 +95,7 @@ export default function AdminOrdersPage() {
               <tbody>
                 {filtered.map((o) => (
                   <tr key={o.id}>
-                    <td className="text-mono">#{o.id}</td>
+                    <td className="text-mono">{o.codigo || o.id}</td>
                     <td>
                       <span className="product-cell-name">{o.cliente.nombre}</span>
                       <br />

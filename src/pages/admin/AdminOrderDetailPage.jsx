@@ -10,8 +10,8 @@ import OrderStatusBadge from './components/OrderStatusBadge'
 // Texto e ícono del botón según el estado al que se pasa
 const ACTIONS = {
   Pagado:    { label: 'Marcar como pagado',    icon: CreditCard },
-  Enviado:   { label: 'Marcar como enviado',   icon: Truck },
-  Entregado: { label: 'Marcar como entregado', icon: PackageCheck },
+  Enviado:   { label: 'Gestionar despacho',   icon: Truck },
+  Entregado: { label: 'Gestionar entrega', icon: PackageCheck },
 }
 
 export default function AdminOrderDetailPage() {
@@ -59,14 +59,14 @@ export default function AdminOrderDetailPage() {
     )
   }
 
-const next = allowedNextStates(order.estado, role)
+const next = allowedNextStates(order.estado, role, order.tipo_entrega)
 const canCancel = next.includes('Cancelado')
 const advance = next.filter( (e) => e !== 'Cancelado')
 
   return (
     <div>
       <div className="section-header">
-        <h1 className="section-title">Pedido #{order.id}</h1>
+        <h1 className="section-title">Pedido {order.codigo || order.id}</h1>
         <OrderStatusBadge estado={order.estado} />
         <Link to="/admin/pedidos" className="btn btn-white btn-sm" style={{ marginLeft: 'auto' }}>
           <ArrowLeft size={14} /> Volver
@@ -149,7 +149,7 @@ const advance = next.filter( (e) => e !== 'Cancelado')
 
             {next.length === 0 ? (
               <p className="text-muted">
-                Este pedido está {order.estado.toLowerCase()} y ya no admite cambios.
+                No hay acciones disponibles. Los pagos se gestionan desde la sección Pagos.
               </p>
             ) : (
               <div className="order-actions">

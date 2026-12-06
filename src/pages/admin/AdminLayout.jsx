@@ -16,6 +16,7 @@ const MENU = [
   { to: '/admin/pagos', label: 'Pagos', icon: ClipboardList, roles: ['admin', 'vendedor'] },
   { to: '/admin/usuarios',   label: 'Usuarios',   icon: Users,           roles: ['admin'] },
   { to: '/admin/reportes',   label: 'Reportes',   icon: BarChart3,       roles: ['admin'] },
+  { to: '/admin/configuracion', label: 'Configuración', icon: Tags, roles: ['admin'] },
 ]
 
 export default function AdminLayout() {
