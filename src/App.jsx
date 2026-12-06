@@ -35,6 +35,8 @@ const AdminLayout = lazy(
   () => import('./pages/admin/AdminLayout')
 )
 
+const AdminPaymentsPage = lazy(() => import('./pages/admin/AdminPaymentsPage'))
+
 const AdminDashboardPage = lazy(
   () => import('./pages/admin/AdminDashboardPage')
 )
@@ -111,6 +113,7 @@ export default function App() {
                   
                   {/* Admin y vendedor */}
                   <Route path="pedidos" element={<AdminOrdersPage />} />
+                  <Route path="pagos" element={<AdminPaymentsPage />} />
                   <Route path="pedidos/:id" element={<AdminOrderDetailPage />} />
 
                   {/* Rutas exclusivas del administrador */}

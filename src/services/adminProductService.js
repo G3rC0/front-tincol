@@ -1,138 +1,312 @@
-/**
- * adminProductService — productos del panel admin (datos simulados).
- * TODO API:
- *   getAdminProducts()          → api.get('/admin/productos')
- *   getAdminProductById(id)     → api.get(`/admin/productos/${id}`)
- *   createProduct(data)         → api.post('/admin/productos', formData)
- *   updateProduct(id, data)     → api.put(`/admin/productos/${id}`, formData)
- *   setProductActive(id, on)    → api.patch(`/admin/productos/${id}/activo`, { activo: on })
- * Las validaciones lanzan Error con el mensaje a mostrar.
- */
-import { products } from '../data/products'
+import { api, BASE_URL } from '../utils/api'
 
-const KEY = 'colmena_admin_products'
-const DEFAULT_STOCK = 10
-export const STOCK_MIN = 3   // por debajo o igual a esto, se marca como stock bajo
+const BASE = '/catalogo/admin'
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+export const STOCK_MIN = 3
 
-// Convierte el catálogo de la tienda al formato del admin
-const seed = () =>
-  products.map((p) => ({
-    id: p.id,
-    name: p.name,
-    price: p.price,
-    category: p.category,
-    description: p.description,
-    images: p.images,
-    activo: true,
-    variantes: p.sizes.map((talla) => ({ talla, stock: DEFAULT_STOCK })),
-  }))
-
-// Garantiza "images" (lista) e "image" (portada = primera imagen).
-// También arregla los datos guardados con la versión anterior, que solo tenían "image".
-const normalize = (p) => {
-  const images = p.images ?? (p.image ? [p.image] : [])
-  return { ...p, images, image: images[0] }
+function imagenUrl(ruta) {
+  if (!ruta) return ''
+  if (/^https?:/.test(ruta)) return ruta
+  return BASE_URL.replace(/\/$/, '') + ruta
 }
 
-const save = (list) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list))
-  } catch {
-    throw new Error('No hay espacio en el navegador para más imágenes. Usa menos o más pequeñas.')
+function adaptarProducto(p) {
+  const imagenes = [...(p.imagenes || [])]
+    .sort((a, b) => a.orden - b.orden)
+
+  const images = imagenes.map(i => imagenUrl(i.url))
+
+  return {
+    ...p,
+    name: p.nombre,
+    price: Number(p.precio),
+    category: p.categoria,
+    description: p.descripcion,
+    images,
+    image: images[0],
+    sizes: (p.variantes || [])
+      .filter(v => v.activo)
+      .map(v => v.talla),
+    variantes: (p.variantes || [])
+      .filter(v => v.activo)
+      .map(v => ({
+        ...v,
+        stock: Number(v.stock),
+      })),
   }
 }
 
-const load = () => {
-  try {
-    const saved = localStorage.getItem(KEY)
-    if (saved) return JSON.parse(saved).map(normalize)
-  } catch { /* JSON dañado: se regenera abajo */ }
-  const initial = seed().map(normalize)
-  save(initial)
-  return initial
+export async function getAdminProducts() {
+  const productos = await api.get(`${BASE}/productos`)
+  return productos.map(adaptarProducto)
 }
 
-// Valida y devuelve los datos limpios; "ignoreId" permite conservar el nombre al editar
-function validateProduct(data, list, ignoreId = null) {
-  const name = data.name.trim()
-  if (name.length < 3) throw new Error('El nombre debe tener al menos 3 caracteres')
-
-  const repetido = list.some(
-    (p) => p.id !== ignoreId && p.name.toLowerCase() === name.toLowerCase()
+export async function getAdminProductById(id) {
+  return adaptarProducto(
+    await api.get(`${BASE}/productos/${id}`)
   )
-  if (repetido) throw new Error('Ya existe un producto con ese nombre')
+}
 
-  if (!Number.isFinite(data.price) || data.price <= 0) {
-    throw new Error('El precio debe ser un número mayor a 0')
+export async function getAdminSizes() {
+  return api.get(`${BASE}/tallas`)
+}
+
+export async function createSize(nombre, orden) {
+  return api.post(`${BASE}/tallas`, {
+    nombre: nombre.trim(),
+    orden: Number(orden),
+    activo: true,
+  })
+}
+
+export async function updateSize(id, data) {
+  return api.patch(`${BASE}/tallas/${id}`, {
+    nombre: data.nombre,
+    orden: Number(data.orden),
+    activo: data.activo,
+  })
+}
+
+async function guardarImagen(imagen) {
+  if (!imagen.startsWith('data:')) {
+    throw new Error('La imagen nueva debe seleccionarse desde un archivo')
   }
-  if (!data.category) throw new Error('Selecciona una categoría')
-  if (data.images.length === 0) throw new Error('Sube al menos una imagen')
-  if (data.variantes.length === 0) throw new Error('Agrega al menos una talla con su stock')
 
-  const tallas = new Set(data.variantes.map((v) => v.talla))
-  if (tallas.size !== data.variantes.length) throw new Error('Hay tallas repetidas')
+  const blob = await fetch(imagen).then(r => r.blob())
+
+  const bitmap = await createImageBitmap(blob)
+  const canvas = document.createElement('canvas')
+
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  canvas.getContext('2d').drawImage(bitmap, 0, 0)
+  bitmap.close()
+
+  const png = await new Promise(resolve =>
+    canvas.toBlob(resolve, 'image/png')
+  )
+
+  if (!png) throw new Error('No se pudo convertir la imagen')
+
+  const datos = new FormData()
+  datos.append('archivo', png, 'producto.png')
+
+  const respuesta = await fetch(
+    BASE_URL.replace(/\/$/, '') + '/archivos/productos',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + localStorage.getItem('colmena_token'),
+      },
+      body: datos,
+    }
+  )
+
+  const resultado = await respuesta.json()
+
+  if (!respuesta.ok) {
+    throw new Error(resultado.message || 'Error al subir imagen')
+  }
+
+  return resultado.url
+}
+
+async function prepararImagenes(imagenes, actual) {
+  const existentes = new Map(
+    (actual?.imagenes || []).map(i => [
+      imagenUrl(i.url),
+      i.url,
+    ])
+  )
+
+  const resultado = []
+
+  for (const imagen of imagenes) {
+    resultado.push(
+      existentes.has(imagen)
+        ? existentes.get(imagen)
+        : await guardarImagen(imagen)
+    )
+  }
+
+  return resultado
+}
+
+async function prepararProducto(data, actual = null) {
+  const categorias = await api.get(`${BASE}/categorias`)
+
+  const categoria = categorias.find(c =>
+    c.nombre === data.category
+  )
+
+  if (!categoria) throw new Error('Selecciona una categoría válida')
+
+  const nombre = data.name.trim()
+  const descripcion = data.description.trim()
+  const precio = Number(data.price)
+
+  if (!nombre || !descripcion) {
+    throw new Error('El nombre y la descripción son obligatorios')
+  }
+
+  if (!Number.isFinite(precio) || precio <= 0) {
+    throw new Error('Precio inválido')
+  }
+
+  if (!data.images.length || data.images.length > 5) {
+    throw new Error('El producto necesita entre 1 y 5 imágenes')
+  }
+
+  if (!data.variantes.length) {
+    throw new Error('Agrega al menos una talla')
+  }
+
+  const tallas = await getAdminSizes()
+  const variantes = []
 
   for (const v of data.variantes) {
-    if (!Number.isInteger(v.stock) || v.stock < 0) {
-      throw new Error(`El stock de la talla ${v.talla} debe ser un número entero de 0 o más`)
+    const talla = tallas.find(t => t.nombre === v.talla)
+    const stock = Number(v.stock)
+
+    if (!talla) {
+      throw new Error(`Talla inexistente: ${v.talla}`)
+    }
+
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new Error(`Stock inválido: ${v.talla}`)
+    }
+
+    variantes.push({
+      talla_id: talla.id,
+      stock,
+      activo: true,
+    })
+  }
+
+  const imagenes = await prepararImagenes(data.images, actual)
+
+  const payload = {
+    categoria_id: categoria.id,
+    nombre,
+    descripcion,
+    precio,
+    precio_oferta: actual?.precio_oferta ?? null,
+    es_nuevo: actual?.es_nuevo ?? true,
+    destacado: actual?.destacado ?? false,
+    activo: actual?.activo ?? true,
+    imagenes,
+  }
+
+  return { payload, variantes }
+}
+
+export async function createProduct(data) {
+  const { payload, variantes } = await prepararProducto(data)
+
+  const producto = await api.post(`${BASE}/productos`, {
+    ...payload,
+    variantes,
+  })
+
+  return adaptarProducto(producto)
+}
+
+export async function updateProduct(id, data) {
+  const actual = await api.get(`${BASE}/productos/${id}`)
+
+  const { payload, variantes } = await prepararProducto(data, actual)
+
+  const anteriores = actual.variantes || []
+
+  const ajustes = variantes.flatMap(v => {
+    const anterior = anteriores.find(
+      a => a.talla_id === v.talla_id
+    )
+
+    if (!anterior) return []
+
+    const diferencia = v.stock - Number(anterior.stock)
+
+    return diferencia === 0
+      ? []
+      : [{ anterior, diferencia }]
+  })
+
+  let motivo = null
+
+  if (ajustes.length) {
+    motivo = window.prompt(
+      'Introduce el motivo del ajuste de inventario:'
+    )?.trim()
+
+    if (!motivo) {
+      throw new Error('El motivo del ajuste es obligatorio')
     }
   }
 
-  return {
-    name,
-    price: Math.round(data.price * 100) / 100,
-    category: data.category,
-    description: data.description.trim(),
-    images: data.images,
-    image: data.images[0],
-    variantes: data.variantes,
+  // Actualizar los datos principales
+  await api.patch(`${BASE}/productos/${id}`, payload)
+
+  // Crear o reactivar variantes
+  for (const v of variantes) {
+    const anterior = anteriores.find(
+      a => a.talla_id === v.talla_id
+    )
+
+    if (!anterior) {
+      await api.post(`${BASE}/productos/${id}/variantes`, v)
+    } else if (!anterior.activo) {
+      await api.patch(`${BASE}/variantes/${anterior.id}`, {
+        activo: true,
+      })
+    }
   }
+
+  // Registrar ajustes de stock
+  for (const { anterior, diferencia } of ajustes) {
+    await api.post('/inventario/ajustes', {
+      variante_id: anterior.id,
+      tipo: diferencia > 0
+        ? 'AJUSTE_POSITIVO'
+        : 'AJUSTE_NEGATIVO',
+      cantidad: Math.abs(diferencia),
+      motivo,
+    })
+  }
+
+  // Desactivar las tallas retiradas sin eliminar su historial
+  for (const anterior of anteriores) {
+    if (
+      anterior.activo &&
+      !variantes.some(v => v.talla_id === anterior.talla_id)
+    ) {
+      await api.patch(`${BASE}/variantes/${anterior.id}`, {
+        activo: false,
+      })
+    }
+  }
+
+  return getAdminProductById(id)
 }
 
-/** Lista todos los productos (activos e inactivos) */
-export async function getAdminProducts() {
-  await wait(200)
-  return load()
-}
-
-/** Devuelve un producto por id, o null si no existe */
-export async function getAdminProductById(id) {
-  await wait(150)
-  return load().find((p) => p.id === Number(id)) || null
-}
-
-/** Crea un producto (nace activo) */
-export async function createProduct(data) {
-  await wait(200)
-  const list = load()
-  const clean = validateProduct(data, list)
-  const nuevo = { id: Date.now(), activo: true, ...clean }
-  save([nuevo, ...list])        // al inicio, para verlo de inmediato
-  return nuevo
-}
-
-/** Edita un producto (no cambia su estado activo) */
-export async function updateProduct(id, data) {
-  await wait(200)
-  const list = load()
-  const clean = validateProduct(data, list, id)
-  save(list.map((p) => (p.id === id ? { ...p, ...clean } : p)))
-}
-
-/** Activa o desactiva un producto (borrado lógico) y devuelve el producto actualizado */
 export async function setProductActive(id, activo) {
-  await wait(150)
-  const list = load().map((p) => (p.id === id ? { ...p, activo } : p))
-  save(list)
-  return list.find((p) => p.id === id)
+  const p = await api.get(`${BASE}/productos/${id}`)
+
+  await api.patch(`${BASE}/productos/${id}`, {
+    categoria_id: p.categoria_id,
+    nombre: p.nombre,
+    descripcion: p.descripcion,
+    precio: Number(p.precio),
+    precio_oferta: p.precio_oferta,
+    es_nuevo: p.es_nuevo,
+    destacado: p.destacado,
+    activo,
+  })
+
+  return getAdminProductById(id)
 }
 
-/** Cambia el nombre de categoría en todos los productos que la usan */
-export async function renameProductCategory(oldName, newName) {
-  const list = load().map((p) =>
-    p.category === oldName ? { ...p, category: newName } : p
-  )
-  save(list)
+// PostgreSQL relaciona las categorías mediante sus IDs.
+export async function renameProductCategory() {
+  // No hace falta actualizar productos individualmente.
 }

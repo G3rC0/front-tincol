@@ -1,3 +1,4 @@
+import { createStaff } from '../../services/userService'
 import { useEffect, useMemo, useState } from 'react'
 import { Search, Ban, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -5,7 +6,7 @@ import { getUsers, changeUserRole, setUserActive, ROLES } from '../../services/u
 
 const ROLE_COLOR = { admin: 'purple', vendedor: 'blue', cliente: 'yellow' }
 
-export default function AdminUsersPage() {
+function AdminUsersPage() {
   const { user: me } = useAuth()
 
   const [list, setList]       = useState([])
@@ -159,6 +160,84 @@ export default function AdminUsersPage() {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+function CrearPersonalPanel() {
+  const [form, setForm] = useState({
+    nombre: '',
+    email: '',
+    password: '',
+    rol: 'vendedor',
+  })
+
+  const [busy, setBusy] = useState(false)
+  const [mensaje, setMensaje] = useState('')
+
+  const guardar = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setMensaje('')
+
+    try {
+      await createStaff(form)
+      setForm({
+        nombre: '',
+        email: '',
+        password: '',
+        rol: 'vendedor',
+      })
+      window.location.reload()
+    } catch (error) {
+      setMensaje(error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="admin-card" onSubmit={guardar}
+      style={{ display: 'grid', gap: 12, marginBottom: 20 }}>
+      <h2 className="admin-card-title">Crear personal</h2>
+
+      {mensaje && <p className="auth-error">{mensaje}</p>}
+
+      {[
+        ['nombre', 'Nombre completo', 'text'],
+        ['email', 'Correo electrónico', 'email'],
+        ['password', 'Contraseña', 'password'],
+      ].map(([campo, etiqueta, tipo]) => (
+        <div className="input-group" key={campo}>
+          <label className="input-label">{etiqueta}</label>
+          <input required className="input" type={tipo}
+            minLength={campo === 'password' ? 8 : undefined}
+            value={form[campo]}
+            onChange={e => setForm(f => ({
+              ...f, [campo]: e.target.value,
+            }))}
+          />
+        </div>
+      ))}
+
+      <label>Rol</label>
+      <select className="input" value={form.rol}
+        onChange={e => setForm(f => ({ ...f, rol: e.target.value }))}>
+        <option value="vendedor">Vendedor</option>
+        <option value="admin">Administrador</option>
+      </select>
+
+      <button className="btn btn-primary" disabled={busy}>
+        Crear usuario
+      </button>
+    </form>
+  )
+}
+
+export default function AdminUsersPageCompleta() {
+  return (
+    <div>
+      <CrearPersonalPanel />
+      <AdminUsersPage />
     </div>
   )
 }

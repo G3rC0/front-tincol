@@ -48,7 +48,7 @@ export default function AdminDashboardPage() {
 
       {/* ── KPIs ── */}
       <div className="stat-grid">
-        <StatCard icon={Wallet}        label="Ventas del mes"      value={formatPrice(data.ventasMes)} color="green" />
+        {data.accesoFinanciero && <StatCard icon={Wallet}        label="Ventas del mes"      value={formatPrice(data.ventasMes)} color="green" />}
         <StatCard icon={ShoppingBag}   label="Pedidos del mes"     value={data.pedidosMes}             color="blue" />
         <StatCard icon={Clock}         label="Pedidos pendientes"  value={data.pedidosPendientes}      color="yellow" />
         <StatCard icon={AlertTriangle} label="Stock bajo"          value={data.stockBajo.length}       color="coral" />
@@ -56,7 +56,7 @@ export default function AdminDashboardPage() {
 
       {/* ── Gráficos ── */}
       <div className="chart-grid">
-        <div className="admin-card">
+        {data.accesoFinanciero && (<div className="admin-card">
           <h2 className="admin-card-title">Ventas de los últimos 7 días</h2>
           <div className="chart-box">
             <ResponsiveContainer width="100%" height="100%">
@@ -71,7 +71,7 @@ export default function AdminDashboardPage() {
               </LineChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </div>)}
 
         <div className="admin-card">
           <h2 className="admin-card-title">Pedidos por estado</h2>

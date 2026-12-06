@@ -7,7 +7,8 @@ import {
 } from '../../services/adminProductService'
 import { fileToResizedDataUrl } from '../../utils/imageToDataUrl'
 
-const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Único']
+import { getAdminSizes } from '../../services/adminProductService'
+
 const MAX_IMAGES  = 5
 const MAX_FILE_MB = 5
 
@@ -19,6 +20,7 @@ export default function AdminProductFormPage() {
   const navigate = useNavigate()
 
   const [form, setForm]             = useState(EMPTY)
+  const [TALLAS, setTallas] = useState([])
   const [categories, setCategories] = useState([])
   const [loading, setLoading]       = useState(true)
   const [saving, setSaving]         = useState(false)
@@ -28,6 +30,8 @@ export default function AdminProductFormPage() {
   useEffect(() => {
     const init = async () => {
       setCategories(await getCategories())
+      const tallas = await getAdminSizes()
+      setTallas(tallas.filter(t => t.activo).map(t => t.nombre))
       if (isEdit) {
         const p = await getAdminProductById(id)
         if (!p) { setNotFound(true); return }

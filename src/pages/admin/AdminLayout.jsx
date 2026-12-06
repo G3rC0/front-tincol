@@ -13,6 +13,7 @@ const MENU = [
   { to: '/admin/productos',  label: 'Productos',  icon: Package,         roles: ['admin'] },
   { to: '/admin/categorias', label: 'Categorías', icon: Tags,            roles: ['admin'] },
   { to: '/admin/pedidos',    label: 'Pedidos',    icon: ClipboardList,   roles: ['admin', 'vendedor'] },
+  { to: '/admin/pagos', label: 'Pagos', icon: ClipboardList, roles: ['admin', 'vendedor'] },
   { to: '/admin/usuarios',   label: 'Usuarios',   icon: Users,           roles: ['admin'] },
   { to: '/admin/reportes',   label: 'Reportes',   icon: BarChart3,       roles: ['admin'] },
 ]
