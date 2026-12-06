@@ -1,12 +1,3 @@
-
-/**
- * CartContext — Tincol
- *
- * Carrito persistente en localStorage.
- * Validación de cantidades según el stock disponible.
- * Cada artículo es único por producto + talla.
- */
-
 import {
   createContext,
   useContext,
@@ -16,438 +7,181 @@ import {
   useCallback,
 } from 'react'
 
-import { getStockBySize } from '../utils/stock'
-import {
-  getProductById,
-  getProducts,
-} from '../services/productService'
+import { useAuth } from './AuthContext'
+import { api, archivoUrl } from '../utils/api'
 
 const CartContext = createContext(null)
 
+const carritoVacio = {
+  items: [],
+  total_unidades: 0,
+  subtotal: 0,
+  puede_comprar: false,
+}
+
 export function CartProvider({ children }) {
+  const { user, role, isAuthenticated } = useAuth()
 
-  // ── Estado inicial ─────────────────────
+  const [carrito, setCarrito] = useState(carritoVacio)
+  const [loading, setLoading] = useState(false)
 
-  const [items, setItems] = useState(() => {
-    try {
-      const saved = localStorage.getItem('colmena_cart')
+  const procesando = useRef(false)
+  const sesionActual = useRef(user?.id)
 
-      const parsed = saved ? JSON.parse(saved) : []
+  sesionActual.current = user?.id
 
-      return Array.isArray(parsed) ? parsed : []
+  const esCliente =
+    isAuthenticated && role === 'cliente'
 
-    } catch {
-      return []
+  const refreshCart = useCallback(async () => {
+    if (!esCliente) {
+      setCarrito(carritoVacio)
+      return
     }
-  })
 
-  const itemsRef = useRef(items)
+    const usuarioId = user.id
+    const datos = await api.get('/carrito')
 
-  // ── Persistencia ────────────────────────
+    if (sesionActual.current === usuarioId) {
+      setCarrito(datos)
+    }
+
+    return datos
+  }, [esCliente, user?.id])
 
   useEffect(() => {
-    localStorage.setItem(
-      'colmena_cart',
-      JSON.stringify(items)
-    )
-  }, [items])
+    setCarrito(carritoVacio)
 
-  /**
-   * Actualiza el carrito y mantiene una referencia
-   * inmediata de su contenido.
-   */
-  const commitItems = useCallback((nextItems) => {
-    itemsRef.current = nextItems
-    setItems(nextItems)
-  }, [])
+    if (esCliente) {
+      refreshCart().catch(console.error)
+    }
+  }, [refreshCart, esCliente])
 
-  /**
-   * Busca un artículo por producto y talla.
-   */
-  const findItem = (productId, size) =>
-    itemsRef.current.find(
-      (item) =>
-        item.id === productId &&
-        item.size === size
-    )
-
-  /**
-   * Consulta la disponibilidad actual.
-   */
-  const checkAvailability = async (productId, size) => {
-    const product = await getProductById(productId)
-
-    if (!product || product.activo === false) {
-      return {
-        ok: false,
-        message: 'Este producto ya no está disponible',
-      }
+  async function ejecutar(operacion) {
+    if (!esCliente) {
+      alert('Debes iniciar sesión como cliente.')
+      return false
     }
 
-    const stock = getStockBySize(product, size)
+    if (procesando.current) return false
 
-    if (stock <= 0) {
-      return {
-        ok: false,
-        message: `La talla ${size} está agotada`,
-      }
-    }
+    const usuarioId = user.id
 
-    return {
-      ok: true,
-      product,
-      stock,
-    }
-  }
-
-  // ── Añadir artículo ────────────────────
-
-  const addItem = async (product, size, quantity = 1) => {
-    if (!Number.isInteger(quantity) || quantity <= 0) {
-      return {
-        ok: false,
-        message: 'La cantidad debe ser un entero positivo',
-      }
-    }
+    procesando.current = true
+    setLoading(true)
 
     try {
-      const availability = await checkAvailability(
-        product.id,
-        size
-      )
+      const resultado = await operacion()
 
-      if (!availability.ok) {
-        return availability
+      if (sesionActual.current === usuarioId) {
+        setCarrito(resultado)
       }
 
-      const { stock } = availability
-
-      const existing = findItem(product.id, size)
-
-      const currentQuantity = existing?.quantity ?? 0
-      const nextQuantity = currentQuantity + quantity
-
-      if (nextQuantity > stock) {
-        return {
-          ok: false,
-          message: `Solo hay ${stock} unidades disponibles de la talla ${size}. Tienes ${currentQuantity} en el carrito.`,
-        }
-      }
-
-      if (existing) {
-        commitItems(
-          itemsRef.current.map((item) =>
-            item.id === product.id &&
-            item.size === size
-              ? {
-                  ...item,
-                  quantity: nextQuantity,
-                  stock,
-                }
-              : item
-          )
-        )
-
-      } else {
-        const currentProduct = availability.product
-
-        commitItems([
-          ...itemsRef.current,
-          {
-            id: currentProduct.id,
-            name: currentProduct.name,
-            price: currentProduct.price,
-            image: currentProduct.images?.[0],
-            size,
-            quantity,
-            stock,
-          },
-        ])
-      }
-
-      return {
-        ok: true,
-        message: 'Producto añadido al carrito',
-      }
-
+      return true
     } catch (error) {
-      console.error(error)
-
-      return {
-        ok: false,
-        message: 'No se pudo comprobar el stock disponible',
-      }
+      alert(error.message)
+      return false
+    } finally {
+      procesando.current = false
+      setLoading(false)
     }
   }
 
-  // ── Eliminar artículo ──────────────────
+  const items = (carrito.items ?? []).map((item) => ({
+    id: Number(item.producto_id),
+    varianteId: Number(item.variante_id),
 
-  const removeItem = (productId, size) => {
-    commitItems(
-      itemsRef.current.filter(
-        (item) =>
-          !(
-            item.id === productId &&
-            item.size === size
-          )
-      )
+    name: item.nombre,
+    size: item.talla,
+    image: archivoUrl(item.imagen),
+
+    price: Number(item.precio_efectivo),
+    cantidad: Number(item.cantidad),
+    quantity: Number(item.cantidad),
+
+    stock: Number(item.stock),
+    maxQuantity: Number(item.stock),
+
+    sku: item.sku,
+    disponible: item.disponible,
+  }))
+
+  function buscarItem(productId, size) {
+    return items.find(
+      (item) =>
+        item.id === Number(productId) &&
+        item.size === size
     )
   }
 
-  // ── Actualizar cantidad ─────────────────
+  async function addItem(product, size, quantity = 1) {
+    if (!esCliente) {
+      alert('Debes iniciar sesión como cliente.')
+      return false
+    }
 
-  const updateQuantity = async (
+    const variantes =
+      product.variants ?? product.variantes ?? []
+
+    const variante = variantes.find(
+      (v) => (v.size ?? v.talla) === size
+    )
+
+    if (!variante) {
+      alert('No se encontró la variante seleccionada.')
+      return false
+    }
+
+    return ejecutar(() =>
+      api.post('/carrito/items', {
+        variante_id: Number(variante.id),
+        cantidad: Number(quantity),
+      })
+    )
+  }
+
+  async function removeItem(productId, size) {
+    const item = buscarItem(productId, size)
+
+    if (!item) return false
+
+    return ejecutar(() =>
+      api.delete(`/carrito/items/${item.varianteId}`)
+    )
+  }
+
+  async function updateQuantity(
     productId,
     size,
     quantity
-  ) => {
+  ) {
+    const item = buscarItem(productId, size)
 
-    if (!Number.isInteger(quantity) || quantity < 0) {
-      return {
-        ok: false,
-        message: 'La cantidad ingresada no es válida',
-      }
+    if (!item) return false
+
+    if (quantity <= 0) {
+      return removeItem(productId, size)
     }
 
-    const existing = findItem(productId, size)
-
-    if (!existing) {
-      return {
-        ok: false,
-        message: 'El artículo no existe en el carrito',
-      }
+    if (quantity > item.stock) {
+      alert('No hay suficiente stock disponible.')
+      return false
     }
 
-    // Cantidad cero: eliminar el artículo.
-    if (quantity === 0) {
-      removeItem(productId, size)
-
-      return {
-        ok: true,
-      }
-    }
-
-    // Siempre permitimos reducir la cantidad.
-    if (quantity <= existing.quantity) {
-      commitItems(
-        itemsRef.current.map((item) =>
-          item.id === productId &&
-          item.size === size
-            ? { ...item, quantity }
-            : item
-        )
-      )
-
-      return {
-        ok: true,
-      }
-    }
-
-    // Para aumentar, consultar el stock actual.
-    try {
-      const availability = await checkAvailability(
-        productId,
-        size
-      )
-
-      if (!availability.ok) {
-        return availability
-      }
-
-      const { stock } = availability
-
-      if (quantity > stock) {
-        return {
-          ok: false,
-          message: `Solo hay ${stock} unidades disponibles de la talla ${size}`,
-        }
-      }
-
-      // Comprobar que el artículo no haya cambiado
-      // mientras se consultaba el inventario.
-      if (findItem(productId, size) !== existing) {
-        return {
-          ok: false,
-          message: 'El carrito ha cambiado. Inténtalo nuevamente.',
-        }
-      }
-
-      commitItems(
-        itemsRef.current.map((item) =>
-          item.id === productId &&
-          item.size === size
-            ? { ...item, quantity, stock }
-            : item
-        )
-      )
-
-      return {
-        ok: true,
-      }
-
-    } catch (error) {
-      console.error(error)
-
-      return {
-        ok: false,
-        message: 'No se pudo comprobar el inventario',
-      }
-    }
+    return ejecutar(() =>
+      api.patch(`/carrito/items/${item.varianteId}`, {
+        cantidad: Number(quantity),
+      })
+    )
   }
 
+  async function clearCart() {
+    return ejecutar(() => api.delete('/carrito'))
+  }
 
-  /**
-   * Sincroniza el carrito con el catálogo actual.
-   *
-   * Actualiza:
-   * - Precios.
-   * - Nombres.
-   * - Imágenes.
-   * - Existencias.
-   * - Cantidades disponibles.
-   *
-   * Retira productos y tallas no disponibles.
-   */
-  const syncCart = useCallback(async () => {
-    try {
-      // Evitar consultas innecesarias
-      if (itemsRef.current.length === 0) {
-        return {
-          ok: true,
-          changes: [],
-        }
-      }
-
-      // 1. Obtener el catálogo actualizado
-      const products = await getProducts()
-
-      // 2. Crear un índice de búsqueda por ID
-      const productsById = new Map(
-        products.map((product) => [
-          String(product.id),
-          product,
-        ])
-      )
-
-      const updatedItems = []
-      const changes = []
-
-      // Consultar el estado más reciente del carrito
-      const currentItems = itemsRef.current
-
-      // 3. Revisar cada artículo
-      for (const item of currentItems) {
-        const product = productsById.get(
-          String(item.id)
-        )
-
-        const label = `${item.name} — Talla ${item.size}`
-
-        // Producto eliminado o desactivado
-        if (!product || product.activo === false) {
-          changes.push({
-            type: 'removed',
-            message: `${label}: ya no está disponible y fue retirado del carrito.`,
-          })
-
-          continue
-        }
-
-        // 4. Consultar existencias de la talla
-        const stock = getStockBySize(
-          product,
-          item.size
-        )
-
-        // Talla completamente agotada
-        if (stock <= 0) {
-          changes.push({
-            type: 'removed',
-            message: `${label}: se agotó y fue retirado del carrito.`,
-          })
-
-          continue
-        }
-
-        // 5. Comprobar la cantidad disponible
-        const quantity = Math.min(
-          item.quantity,
-          stock
-        )
-
-        if (quantity !== item.quantity) {
-          changes.push({
-            type: 'quantity',
-            message: `${label}: la cantidad se ajustó de ${item.quantity} a ${quantity} unidades por disponibilidad.`,
-          })
-        }
-
-        // 6. Comprobar cambios de precio
-        const price = Number(product.price)
-
-        if (!Number.isFinite(price) || price < 0) {
-          throw new Error(
-            `Precio inválido del producto ${product.id}`
-          )
-        }
-
-        if (price !== Number(item.price)) {
-          changes.push({
-            type: 'price',
-            message: `${label}: el precio cambió de Bs. ${Number(item.price).toFixed(2)} a Bs. ${price.toFixed(2)}.`,
-          })
-        }
-
-        // 7. Actualizar datos del artículo
-        updatedItems.push({
-          ...item,
-          name: product.name,
-          price,
-          image: product.images?.[0] ?? '',
-          quantity,
-          stock,
-        })
-      }
-
-      // 8. Guardar el carrito actualizado
-      commitItems(updatedItems)
-
-      return {
-        ok: true,
-        changes,
-      }
-
-    } catch (error) {
-      console.error(
-        'Error al sincronizar el carrito:',
-        error
-      )
-
-      return {
-        ok: false,
-        changes: [],
-        message:
-          'No se pudo actualizar el carrito. Inténtalo nuevamente.',
-      }
-    }
-  }, [commitItems])
-
-
-  // ── Vaciar carrito ─────────────────────
-
-  const clearCart = () => commitItems([])
-
-  // ── Valores derivados ──────────────────
-
-  const itemCount = items.reduce(
-    (sum, item) => sum + item.quantity,
-    0
-  )
-
-  const subtotal = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  )
+  function getItemQuantity(productId, size) {
+    return buscarItem(productId, size)?.quantity ?? 0
+  }
 
   return (
     <CartContext.Provider
@@ -457,9 +191,14 @@ export function CartProvider({ children }) {
         removeItem,
         updateQuantity,
         clearCart,
-        syncCart,
-        itemCount,
-        subtotal,
+        refreshCart,
+        getItemQuantity,
+
+        loading,
+        puedeComprar: carrito.puede_comprar,
+
+        itemCount: Number(carrito.total_unidades),
+        subtotal: Number(carrito.subtotal),
       }}
     >
       {children}

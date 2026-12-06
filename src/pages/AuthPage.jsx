@@ -51,7 +51,7 @@ export default function AuthPage() {
       setLoading(false); return
     }
 
-    const result = login(email.trim(), password)
+    const result = await login(email.trim(), password)
     setLoading(false)
 
     if (!result.success) {
@@ -82,14 +82,14 @@ export default function AuthPage() {
       setLoading(false); return
     }
 
-    if (password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres'); setLoading(false); return
+    if (password.length < 12) {
+      setError('La contraseña debe tener al menos 12 caracteres'); setLoading(false); return
     }
     if (password !== confirmPassword) {
       setError('Las contraseñas no coinciden'); setLoading(false); return
     }
 
-    const result = register(name.trim(), email.trim(), password)
+    const result = await register(name.trim(), email.trim(), password)
     setLoading(false)
 
     if (!result.success) {

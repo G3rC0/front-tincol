@@ -1,163 +1,73 @@
+import { api, archivoUrl } from '../utils/api'
 
-/**
- * productService — catálogo público de Tincol.
- *
- * Modo mock:
- * Consulta los productos administrados localmente.
- *
- * Modo API:
- * Consulta el futuro backend NestJS.
- */
+function normalizeProduct(p) {
+  const variantes = p.variantes ?? []
 
-import { api } from '../utils/api'
-import { products as mockProducts } from '../data/products'
-import { getAdminProducts } from './adminProductService'
-import { getCategories } from './categoryService'
-
-const USE_MOCK =
-  import.meta.env.VITE_USE_MOCK !== 'false'
-
-// Información visual de los productos originales.
-// No se utiliza como fuente de precios ni de stock.
-const originalProducts = new Map(
-  mockProducts.map((product) => [
-    product.id,
-    product,
-  ])
-)
-
-/**
- * Adapta un producto administrativo al formato
- * que esperan los componentes de la tienda pública.
- */
-function toPublicProduct(product) {
-  const original = originalProducts.get(product.id)
-
-  const variantes = product.variantes ?? []
-
-  const images = product.images ??
-    (product.image ? [product.image] : [])
-
-  // Solo las tallas con existencias pueden comprarse.
-  const sizes = variantes
-    .filter((variant) => variant.stock > 0)
-    .map((variant) => variant.talla)
-
-  return {
-    ...product,
-
-    price: Number(product.price),
-
-    images,
-    variantes,
-    sizes,
-
-    totalStock: variantes.reduce(
-      (total, variant) =>
-        total + variant.stock,
-      0
-    ),
-
-    // Conservar la información visual original.
-    featured:
-      product.featured ??
-      original?.featured ??
-      false,
-
-    badge:
-      product.badge ??
-      original?.badge ??
-      null,
-
-    badgeColor:
-      product.badgeColor ??
-      original?.badgeColor ??
-      null,
-
-    highlight:
-      product.highlight ??
-      original?.highlight ??
-      '',
-  }
-}
-
-/**
- * Obtiene únicamente los productos disponibles
- * para su visualización en el catálogo público.
- */
-async function getPublicProducts() {
-  const products = await getAdminProducts()
-  const categories = await getCategories()
-
-  const activeCategories = new Set(
-    categories
-      .filter((category) => category.activo)
-      .map((category) => category.nombre)
+  const stockBySize = Object.fromEntries(
+    variantes.map((v) => [v.talla, Number(v.stock)])
   )
 
-  return products
-    .filter(
-      (product) =>
-        product.activo &&
-        activeCategories.has(product.category)
-    )
-    .map(toPublicProduct)
-}
-
-/**
- * Adapta las respuestas de la futura API.
- *
- * Se conserva provisionalmente el contrato original.
- * Lo ajustaremos cuando diseñemos el backend.
- */
-function normalizeProduct(product) {
   return {
-    ...product,
-    price: Number(product.price),
-    sizes: product.sizes ?? [],
-    images: product.images ?? [],
+    ...p,
+
+    id: Number(p.id),
+    name: p.nombre,
+    description: p.descripcion,
+    category: p.categoria,
+    categoryId: p.categoria_id,
+
+    price: Number(p.precio_efectivo),
+    originalPrice: Number(p.precio),
+
+    featured: Boolean(p.destacado),
+
+    badge: p.precio_oferta
+      ? 'Oferta'
+      : p.es_nuevo
+        ? 'Nuevo'
+        : null,
+
+    badgeColor: p.precio_oferta
+      ? 'coral'
+      : p.es_nuevo
+        ? 'green'
+        : null,
+
+    images: (p.imagenes ?? [])
+      .slice()
+      .sort((a, b) => a.orden - b.orden)
+      .map((imagen) => archivoUrl(imagen.url)),
+
+    sizes: variantes.map((v) => v.talla),
+
+    stock: stockBySize,
+    stockBySize,
+
+    variants: variantes.map((v) => ({
+      ...v,
+      id: Number(v.id),
+      size: v.talla,
+      stock: Number(v.stock),
+      available: Boolean(v.disponible),
+    })),
   }
 }
 
-/** GET /productos */
 export async function getProducts() {
-  if (USE_MOCK) {
-    return getPublicProducts()
-  }
-
-  const data = await api.get('/productos')
-
-  return data.map(normalizeProduct)
+  const productos = await api.get('/catalogo/productos')
+  return productos.map(normalizeProduct)
 }
 
-/** GET /productos/:id */
 export async function getProductById(id) {
-  if (USE_MOCK) {
-    const products = await getPublicProducts()
-
-    return products.find(
-      (product) => product.id === Number(id)
-    ) ?? null
-  }
-
-  const data = await api.get(`/productos/${id}`)
-
-  return data ? normalizeProduct(data) : null
+  const producto = await api.get(`/catalogo/productos/${id}`)
+  return normalizeProduct(producto)
 }
 
-/** GET /productos?featured=true */
 export async function getFeaturedProducts() {
-  if (USE_MOCK) {
-    const products = await getPublicProducts()
+  const productos = await getProducts()
+  return productos.filter((p) => p.featured)
+}
 
-    return products.filter(
-      (product) => product.featured
-    )
-  }
-
-  const data = await api.get(
-    '/productos?featured=true'
-  )
-
-  return data.map(normalizeProduct)
+export async function getCategories() {
+  return api.get('/catalogo/categorias')
 }

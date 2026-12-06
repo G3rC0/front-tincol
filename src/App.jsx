@@ -1,3 +1,4 @@
+import CheckoutPage from './pages/CheckoutPage'
 
 /**
  * App.jsx — Tienda Tincol
@@ -95,6 +96,7 @@ export default function App() {
               <Route path="/catalogo" element={<CatalogPage />} />
               <Route path="/producto/:id" element={<ProductDetailPage />} />
               <Route path="/carrito" element={<CartPage />} />
+              <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/auth" element={<AuthPage />} />
 
               {/* ── Panel administrativo ── */}

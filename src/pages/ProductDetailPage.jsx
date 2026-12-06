@@ -67,14 +67,13 @@ export default function ProductDetailPage() {
 
   const selectedAvailable = isSizeAvailable(product, selectedSize)
 
-  const handleAddToCart = () => requireAuth(() => {
+  const handleAddToCart = () => requireAuth(async () => {
     if (!selectedAvailable) {
       sizeError.show()
       return
     }
 
-    addItem(product, selectedSize)
-    toast.show()
+    if (await addItem(product, selectedSize)) toast.show()
   })
 
   
