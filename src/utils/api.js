@@ -91,14 +91,27 @@ async function renovarToken(tokenAnterior) {
 
 export async function authFetch(url, options = {}) {
   const destino = new URL(url, window.location.href)
-  const servidor = new URL(BASE_URL)
+  const servidor = new URL(BASE_URL, window.location.origin)
+
+  const prefijo = servidor.pathname.replace(/\/+$/, '')
 
   // Nunca enviar credenciales de Tincol a servidores externos.
-  if (destino.origin !== servidor.origin) {
-    return fetch(url, options)
+  if (
+    destino.origin !== servidor.origin ||
+    (prefijo &&
+      destino.pathname !== prefijo &&
+      !destino.pathname.startsWith(`${prefijo}/`))
+  ) {
+    const headers = new Headers(options.headers)
+    headers.delete('Authorization')
+
+    return fetch(url, {
+      ...options,
+      headers,
+    })
   }
 
-  const endpoint = destino.pathname
+const endpoint = destino.pathname.slice(prefijo.length) || '/'
 
   const publica = [
     '/auth/login',
